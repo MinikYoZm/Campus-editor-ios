@@ -9,7 +9,10 @@ struct Campus_editorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(gamificationSystem: gamificationSystem)
+            ContentView(
+                gamificationSystem: gamificationSystem,
+                makeTasksService: AppEnvironment.makeTasksService
+            )
         }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var gamificationSystem: GamificationFacade
+    let makeTasksService: (DemoMode) -> TasksServicing
     @StateObject private var router = ScheduleRouter()
 
     @State private var selectedDate: Date = {
@@ -53,6 +54,7 @@ struct ContentView: View {
         }
         .navigationTitle("TimeFlow")
         .toolbar {
+            ToolbarItem { tasksLink }
             ToolbarItem { timeMenu }
         }
         .alert("Перевірка часу", isPresented: $showingTestResult) {
@@ -125,6 +127,15 @@ struct ContentView: View {
             .buttonStyle(.borderless)
             .accessibilityLabel(lesson.isCompleted ? "Зняти галочку" : "Позначити виконаним")
         }
+    }
+
+    private var tasksLink: some View {
+        NavigationLink(
+            destination: TasksView(makeService: makeTasksService, initialMode: AppEnvironment.initialMode)
+        ) {
+            Label("Завдання", systemImage: "checklist")
+        }
+        .accessibilityIdentifier("open-tasks")
     }
 
     private var timeMenu: some View {
