@@ -7,34 +7,17 @@ class GamificationFacade: ObservableObject {
     
     private let scheduleManager: ScheduleManaging
 
-    init(scheduleManager: ScheduleManaging, observer: EventObserver) {
+    init(scheduleManager: ScheduleManaging, observer: EventObserver, lessons: [Lesson] = Timetable.load()) {
         self.scheduleManager = scheduleManager
         scheduleManager.addObserver(observer)
 
-        addRegularQuest(title: "PRO", time: "08:30", link: "https://zoom.us/pro")
-        addRegularQuest(title: "IOS", time: "10:25", link: "https://meet/ios")
-        addBossQuest(title: "Test AK", time: "12:15", notes: "Взяти конспект")
-    }
-    
-    // Методи Фасаду, що приховують складність від View
-    func addRegularQuest(title: String, time: String, link: String? = nil, notes: String? = nil) {
-        addQuest(title: title, time: time, link: link, notes: notes)
-    }
-
-    func addBossQuest(title: String, time: String, link: String? = nil, notes: String? = nil) {
-        addQuest(title: "БОС: " + title, time: time, link: link, notes: notes)
-    }
-
-    private func addQuest(title: String, time: String, link: String?, notes: String?) {
-        let quest = LessonBuilder()
-            .setTitle(title)
-            .setTime(day: .monday, time: time)
-            .setLink(link)
-            .setNotes(notes)
-            .build()
-
-        scheduleManager.addLesson(quest)
+        lessons.forEach(scheduleManager.addLesson)
         updateUI()
+    }
+
+    func lessons(on date: Date) -> [Lesson] {
+        let key = Timetable.dateFormat.string(from: date)
+        return displayLessons.filter { $0.dateKey == key }.sorted { $0.timeSlot < $1.timeSlot }
     }
 
     func updateLesson(_ lesson: Lesson) {
@@ -42,17 +25,36 @@ class GamificationFacade: ObservableObject {
         updateUI()
     }
 
-    func completeQuest(id: UUID) {
-        scheduleManager.completeQuestInSchedule(id: id)
+    func toggleCompletion(id: UUID) {
+        scheduleManager.toggleCompletion(id: id)
         updateUI()
     }
     
-    func simulateTimeCheck(time: String) {
-        scheduleManager.checkTimeAndNotify(simulatedTime: time)
+    var testTimes: [String] {
+        let starts = displayLessons.map(\.timeSlot)
+        let reminders = displayLessons.compactMap(\.reminderTime)
+        return Set(starts + reminders).sorted()
+    }
+
+    @discardableResult
+    func simulateTimeCheck(time: String, on date: Date) -> [String] {
+        scheduleManager.checkTimeAndNotify(simulatedTime: time, dateKey: Timetable.dateFormat.string(from: date))
     }
     
+    func refreshElapsedLessons() {
+        let now = Date()
+        if displayLessons.contains(where: { $0.isCompleted != $0.completed(at: now) }) {
+            updateUI()
+        }
+    }
+
     private func updateUI() {
         // Оновлюємо @Published масив, щоб екран перемалювався
-        displayLessons = scheduleManager.lessons
+        let now = Date()
+        displayLessons = scheduleManager.lessons.map { lesson in
+            var displayed = lesson
+            displayed.isCompleted = lesson.completed(at: now)
+            return displayed
+        }
     }
 }
